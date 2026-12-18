@@ -4,6 +4,7 @@ class Quarto < Formula
   url "https://github.com/quarto-dev/quarto-cli/archive/refs/tags/v1.11.9.tar.gz"
   sha256 "dbcd45ec45554f4aca64fadc25defdd54bb8da83e1e279e42cb1aef144a2e2ea"
   license "MIT"
+  revision 1
 
   # Upstream tags prereleases (e.g. v1.11.x) without a suffix, so only
   # consider the release marked as latest on GitHub.
@@ -21,16 +22,46 @@ class Quarto < Formula
   depends_on "node" => :build
   depends_on "rust" => :build
 
-  depends_on "dart-sass"
   depends_on "deno"
   depends_on "esbuild"
   depends_on "pandoc"
   depends_on "typst"
 
+  # Quarto 1.11 needs Dart Sass 1.x, but homebrew-core's `dart-sass` is 2.x.
+  # Return to the homebrew-core dependency once Quarto supports Dart Sass 2.
+  # Keep in sync with `DARTSASS` in the `configuration` file.
+  on_macos do
+    on_arm do
+      resource "dart-sass" do
+        url "https://github.com/sass/dart-sass/releases/download/1.101.0/dart-sass-1.101.0-macos-arm64.tar.gz"
+        sha256 "6ca9013f22749719b12f1849ad5f57452599358027c6556f134f84c702cce9c1"
+      end
+    end
+    on_intel do
+      resource "dart-sass" do
+        url "https://github.com/sass/dart-sass/releases/download/1.101.0/dart-sass-1.101.0-macos-x64.tar.gz"
+        sha256 "5c7720a57ff716f0be5c43a19d4ea5a5542a501ac338d1788186d116888dd2d7"
+      end
+    end
+  end
+
   on_linux do
     # typst-gather links OpenSSL through `openssl-sys` (macOS uses Security.framework).
     # The locked openssl-sys 0.9.111 doesn't support OpenSSL 4.
     depends_on "openssl@3"
+
+    on_arm do
+      resource "dart-sass" do
+        url "https://github.com/sass/dart-sass/releases/download/1.101.0/dart-sass-1.101.0-linux-arm64.tar.gz"
+        sha256 "fe3abb3697d5c835cb5fda9fb899dd1321dc031d75255bacd21917cb897ad944"
+      end
+    end
+    on_intel do
+      resource "dart-sass" do
+        url "https://github.com/sass/dart-sass/releases/download/1.101.0/dart-sass-1.101.0-linux-x64.tar.gz"
+        sha256 "13c47fe50f707df6d5c2ea8e612ab3ce3b81e351c31f0ebb43072ca7781ad3da"
+      end
+    end
   end
 
   # Keep in sync with `TYPST_GATHER` in the `configuration` file.
@@ -92,6 +123,7 @@ class Quarto < Formula
     # `prepare-dist` leaves this empty when binaries aren't vendored.
     (libexec/"bin/tools").rmdir
     (libexec/"bin").install typst_gather_prefix/"bin/typst-gather"
+    libexec.install dart_sass_buildpath
 
     # The VS Code extension adds the first path reported by `quarto --paths`
     # to integrated terminals. Make that internal entry point safe to invoke
@@ -99,7 +131,7 @@ class Quarto < Formula
     quarto_launcher = libexec/"bin/quarto"
     quarto_real = libexec/"bin/quarto-real"
     quarto_launcher.rename quarto_real
-    quarto_launcher.write_env_script quarto_real, tool_env.merge(
+    quarto_launcher.write_env_script quarto_real, tool_env(opt_libexec/"dart-sass/sass").merge(
       "QUARTO_SHARE_PATH"   => opt_libexec/"share/quarto",
       "QUARTO_TYPST_GATHER" => opt_libexec/"bin/typst-gather",
     )
@@ -108,14 +140,18 @@ class Quarto < Formula
 
   private
 
-  def tool_env
+  def tool_env(dart_sass)
     {
-      "QUARTO_DART_SASS" => formula_opt_bin("dart-sass")/"sass",
+      "QUARTO_DART_SASS" => dart_sass,
       "QUARTO_DENO"      => formula_opt_bin("deno")/"deno",
       "QUARTO_ESBUILD"   => formula_opt_bin("esbuild")/"esbuild",
       "QUARTO_PANDOC"    => formula_opt_bin("pandoc")/"pandoc",
       "QUARTO_TYPST"     => formula_opt_bin("typst")/"typst",
     }
+  end
+
+  def dart_sass_buildpath
+    buildpath/"dart-sass"
   end
 
   def setup_build_environment
@@ -134,7 +170,9 @@ class Quarto < Formula
     ENV["DENO_BIN_PATH"] = formula_opt_bin("deno")/"deno"
     ENV["DENO_DOM_PLUGIN"] = ""
     ENV["NPM_CONFIG_IGNORE_SCRIPTS"] = "true"
-    tool_env.each { |key, value| ENV[key] = value }
+    # Staged into `buildpath` so it is usable during both `fetch` and `install`.
+    resource("dart-sass").stage(dart_sass_buildpath) unless dart_sass_buildpath.exist?
+    tool_env(dart_sass_buildpath/"sass").each { |key, value| ENV[key] = value }
   end
 
   test do
