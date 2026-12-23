@@ -13,9 +13,9 @@ class Quarto < Formula
   end
 
   bottle do
-    root_url "https://github.com/cbrnr/homebrew-tap/releases/download/quarto-1.11.9_1"
-    sha256 cellar: :any, arm64_tahoe:  "6786847fab06e78e3c570312eefb5c956eb274e782cdedaac31d48cdbeb520ba"
-    sha256 cellar: :any, x86_64_linux: "f4a063a63dab4db577db6c021744b814c316432177c8c744b9db848bfc835cf6"
+    root_url "https://github.com/cbrnr/homebrew-tap/releases/download/quarto-1.11.10"
+    sha256 cellar: :any, arm64_tahoe:  "d8f46ef4cc730d904d919055cb06add01e600b1d787fb05284a66a1a69078c24"
+    sha256 cellar: :any, x86_64_linux: "fab304e0e283fd5161f9ed760d5dedf89f7ddecbe344442ac1b95174ab866b94"
   end
 
   depends_on "node" => :build
